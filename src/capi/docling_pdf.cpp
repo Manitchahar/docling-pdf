@@ -1234,7 +1234,7 @@ namespace
     p.active->final_state = state;
     p.active->fatal_message = std::move(result.error_message);
     p.active = nullptr;
-    p.engine.end_run(); // already claimed pages finish first
+    p.engine.end_run(); // claimed pages stop at their next cancel check and are discarded
     return true;
   }
 

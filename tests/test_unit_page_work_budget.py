@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
+import zlib
 
 import pytest
 
@@ -210,4 +211,59 @@ def test_cancel_document_interrupts_active_page_decode() -> None:
         assert not huge_errors, f"cancelled doc returned error: {huge_errors!r}"
         assert cancel_elapsed < 2.0, (
             f"worker took {cancel_elapsed:.3f}s to stop after cancel_document()"
+        )
+
+
+def _image_xobjects_pdf(count: int, side: int = 2000) -> bytes:
+    """Build a one-page PDF with `count` distinct compressed RGB image XObjects.
+
+    Each draw uses only 4 operators (`q ... cm /ImN Do Q`), keeping the total
+    operator count low while each image decode is expensive.
+    """
+    compressed = zlib.compress(bytes(side * side * 3), level=1)
+    xobj_entries = " ".join(f"/Im{i} {5 + i} 0 R" for i in range(count))
+    page_content = "".join(
+        f"q 100 0 0 100 0 0 cm /Im{i} Do Q\n" for i in range(count)
+    ).encode("ascii")
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
+        f"/Resources << /XObject << {xobj_entries} >> >> /Contents 4 0 R >>",
+        stream_object("", page_content),
+    ]
+    img_dict = (
+        f"/Type /XObject /Subtype /Image /Width {side} /Height {side} "
+        f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode"
+    )
+    for _ in range(count):
+        objects.append(stream_object(img_dict, compressed))
+    return build_pdf(objects)
+
+
+def test_cancel_run_interrupts_low_operator_expensive_page() -> None:
+    # 40 distinct 2000x2000 RGB image XObjects = only 160 operators total.
+    source = dp.Source.from_bytes(_image_xobjects_pdf(40, side=2000))
+    with dp.Parser(threads=2) as parser:
+        doc = parser.load(source)
+        with parser.run([dp.PageRequest.all(doc, renderable=True)]) as run:
+            seen: list[dp.PageResult | None] = []
+
+            def consumer() -> None:
+                seen.append(run.next())
+
+            thread = threading.Thread(target=consumer)
+            thread.start()
+            time.sleep(0.1)
+
+            cancel_start = time.monotonic()
+            run.cancel()
+            thread.join(timeout=5.0)
+            assert not thread.is_alive(), "consumer thread did not wake after cancel()"
+            run.close()
+            cancel_elapsed = time.monotonic() - cancel_start
+
+        assert seen == [None], f"expected cancelled run (None), got {seen!r}"
+        assert cancel_elapsed < 2.0, (
+            f"worker took {cancel_elapsed:.3f}s to stop after cancel() on low-op page"
         )

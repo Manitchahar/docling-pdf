@@ -352,6 +352,7 @@ namespace pdflib
     }
 
     {
+      work_budget_->check_cancelled();
       local.reset();
       rotate_contents();
       timings.add_timing(pdf_timings::KEY_ROTATE_CONTENTS, local.get_time());
@@ -405,8 +406,9 @@ namespace pdflib
       }
       if(config.do_remove_duplicate_cells)
         {
+          work_budget_->check_cancelled();
           utils::timer step_timer;
-          sanitator.remove_overprinted_runs(page_cells);
+          sanitator.remove_overprinted_runs(page_cells, work_budget_->cancel_flag);
           timings.add_timing(pdf_timings::KEY_SANITIZE_CELLS_REMOVE_DUPLICATE_CELLS,
                              step_timer.get_time());
         }
@@ -415,6 +417,7 @@ namespace pdflib
 
     if(config.do_sanitization)
       {
+        work_budget_->check_cancelled();
         local.reset();
         sanitise_contents(config);
         timings.add_timing(pdf_timings::KEY_SANITISE_CONTENTS, local.get_time());
@@ -1316,7 +1319,7 @@ namespace pdflib
     page_item<PAGE_IMAGES>    ap_images;
     pdf_render_instructions   ap_instructions;
 
-    if(work_budget_) { work_budget_->check_cancelled(); }
+    work_budget_->check_cancelled();
 
     pdf_decoder<STREAM> stream_decoder(page_config,
                                        ap_dimension,

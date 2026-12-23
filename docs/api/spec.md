@@ -190,7 +190,7 @@ process-wide system font index once); `dpdf_page_encoded_image` (it builds the b
 the stored or defiltered bytes, or a JPEG encode for a Flate image and for a JPEG whose `/Decode` or colour
 space needs correcting, §9). An eager render runs in the worker, before the page is queued. A run's last release, a parser's
 last release, a new run or a load after a finished run, and `dpdf_parser_unload` wait for the worker threads to
-finish the pages they are decoding. `dpdf_run_create` starts the workers and returns; `cancel` returns at once.
+stop the pages they are decoding (at their next cancel check) and discard them. `dpdf_run_create` starts the workers and returns; `cancel` returns at once.
 `dpdf_parser_document_info` builds the whole snapshot now (b2: no laziness, no cache, nothing at load): it reads the
 catalog, the trailer's `/Info`, the `/Metadata` stream, the outline and the named and open destinations with each target
 page's dictionary (for the destination geometry), the page labels, the attachments' file specifications (not their
@@ -814,7 +814,7 @@ as `MISSING_CONTENT`, never as an empty result (plan §5).
 | `min_visible_clip_extent` | double, `1e-3` | a clip path at most this wide or high does not clip an image (`is_visible`, `visible_*`); not finite or `< 0` is `INVALID_ARGUMENT` |
 | `keep_image_bytes` | bool, false | on: `dpdf_page_encoded_image` gives each placement's bytes (§9), also on a parse-only page, which then defilters the image samples as a renderable page does (b12; D-R5); off: it is `MISSING_CONTENT`, also on a renderable page, which holds the samples anyway (one rule per switch, plan §5). With `keep_bitmaps` off there are no placements and it is `MISSING_CONTENT` too (4c.2) |
 | `max_num_lines`, `max_num_bitmaps` | `int32_t`, `-1` (C++ `std::optional<int>`, Python `int \| None`, Rust `Option<u32>`; `nullopt`/`None`: no cap) | 5c part 1 (L188 (3)): a page with more shape rows (subpaths, the `SHAPES` table), or more image rows (`IMAGES`), than the cap fails as a page error `OVER_LIMIT`, in a run and in the editor's `page(n)`; at the cap it passes. The counts are the table rows the caller would see, so with `keep_shapes` (`keep_bitmaps`) off a cap never trips. The check runs after the decode: it fails the page, it does not limit the work. Below `-1` is `INVALID_ARGUMENT` (Rust cannot express it) |
-| `max_page_operations` | `int64_t`, `-1` (C++ `std::optional<std::int64_t>`, Python `int \| None`, Rust `Option<u64>`; `nullopt`/`None`: no cap) | Stops decoding a page as soon as its content-stream operator count (shared across nested form XObjects, Type 3 glyphs, tiling patterns, soft-mask groups, and annotation appearance streams) exceeds the cap, failing as a page error `OVER_LIMIT` in a run and in the editor's `page(n)`; at the cap it passes. Below `-1` is `INVALID_ARGUMENT` (Rust cannot express it). `cancel_run()` and `cancel_document()` also interrupt page decoding every 4096 operators |
+| `max_page_operations` | `int64_t`, `-1` (C++ `std::optional<std::int64_t>`, Python `int \| None`, Rust `Option<u64>`; `nullopt`/`None`: no cap) | Stops decoding a page as soon as its content-stream operator count (shared across nested form XObjects, Type 3 glyphs, tiling patterns, soft-mask groups, and annotation appearance streams) exceeds the cap, failing as a page error `OVER_LIMIT` in a run and in the editor's `page(n)`; at the cap it passes. Below `-1` is `INVALID_ARGUMENT` (Rust cannot express it). `cancel_run()` and `cancel_document()` also interrupt page decoding at each content-stream instruction and across post-decode stages |
 
 With every cell switch off, `intersects` with `CHARS` is `MISSING_CONTENT` (the chars are not built). Not exposed
 (L70): the deprecated contraction fields, `populate_json_objects`, the render-internal font-program, image-sample
@@ -863,7 +863,7 @@ There is no random access to one page of a parser: a page is read by running a r
   source buffers, the pages being decoded (up to `threads` more), the pages the caller holds, or the size of a
   page.
 - **Cancel.** `cancel` and `cancel_document` drop queued and buffered pages at once; pages a worker has already
-  claimed finish decoding and are discarded, so a release or a new run after a cancel waits for them (§1.4).
+  claimed stop at their next cancel check (each content-stream instruction, overprint run, or post-decode stage) and are discarded, so a release or a new run after a cancel waits only for that (§1.4).
   Repeated calls, an unknown document and calls on a terminal or detached run are no-ops.
 
 ## 7. Page

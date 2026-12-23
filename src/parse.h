@@ -125,6 +125,7 @@
 #include <parse/page_item_sanitator.h>
 #include <parse/pdf_sanitators/constants.h>
 #include <parse/page_item_sanitators/shapes.h>
+#include <parse/qpdf/page_error.h>
 #include <parse/page_item_sanitators/cells.h>
 #include <parse/page_item_sanitators/page_dimension.h>
 
@@ -136,7 +137,6 @@
 #include <parse/pdf_states/global.h>
 
 #include <parse/pdf_decoder.h>
-#include <parse/qpdf/page_error.h>
 #include <parse/pdf_decoders/stream_enums.h>
 #include <parse/pdf_decoders/text_visibility_tracker.h>
 #include <parse/pdf_decoders/stream.h>

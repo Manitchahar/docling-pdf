@@ -492,8 +492,6 @@ static dpdf_status apply_options(const row_t* r, dpdf_request_t* request, dpdf_e
             s = dpdf_request_set_max_num_lines(request, (int32_t)r->optn[i], err);
         } else if (strcmp(name, "max_num_bitmaps") == 0) {
             s = dpdf_request_set_max_num_bitmaps(request, (int32_t)r->optn[i], err);
-        } else if (strcmp(name, "max_page_operations") == 0) {
-            s = dpdf_request_set_max_page_operations(request, (int64_t)r->optn[i], err);
         } else {
             row_fail(r, "unknown option");
         }

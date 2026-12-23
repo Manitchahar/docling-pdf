@@ -178,8 +178,7 @@ namespace docling
     // Stable stop flag for the request take_task() returned; valid until workers join.
     const std::atomic<bool>* request_cancel_flag(const run_request* request) const
     {
-      const std::uint32_t index = request_index(request);
-      return index < request_cancelled.size() ? request_cancelled[index].get() : nullptr;
+      return request_cancelled[request_index(request)].get();
     }
     void publish_result(ResultType result);
     void shutdown_workers();
@@ -462,7 +461,7 @@ namespace docling
     cancelled_keys.insert(key);
     for(std::size_t i = 0; i < run_requests.size(); ++i)
       {
-        if(run_requests[i].key == key and i < request_cancelled.size())
+        if(run_requests[i].key == key)
           {
             request_cancelled[i]->store(true, std::memory_order_release);
           }
@@ -592,7 +591,6 @@ namespace docling
             // cancel_document before the run drops the document
             if(cancelled_keys.contains(request.key))
               {
-                request_cancelled.back()->store(true, std::memory_order_release);
                 continue;
               }
             claimed_pages.try_emplace(request.key, 0);
@@ -634,10 +632,6 @@ namespace docling
         // queue; `unloading` keeps loads and unloads out until they joined.
         task_queue.clear();
         tasks_remaining = 0;
-        for(auto& flag : request_cancelled)
-          {
-            flag->store(true, std::memory_order_release);
-          }
         unloading = true;
         lock.unlock();
         cv_results_available.notify_all();

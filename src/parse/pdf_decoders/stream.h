@@ -42,8 +42,6 @@ namespace pdflib
   // cancellation.
   struct page_work_budget
   {
-    static constexpr std::uint64_t cancel_check_mask = 4095; // every 4096 operators
-
     std::int64_t max_operations = -1; // -1 means no cap; >= 0 is the cap
     std::uint64_t operation_count = 0;
     const std::atomic<bool>* cancel_flag = nullptr;
@@ -69,13 +67,6 @@ namespace pdflib
           throw page_error(load_error::OVER_LIMIT,
                            "the page exceeded max_page_operations "
                            + std::to_string(max_operations));
-        }
-      if(cancel_flag != nullptr and ((count - 1) & cancel_check_mask) == 0)
-        {
-          if(cancel_flag->load(std::memory_order_acquire))
-            {
-              throw page_cancelled();
-            }
         }
     }
   };
@@ -121,7 +112,7 @@ namespace pdflib
     // Shares the page's operation budget and cancel flag with this stream decoder.
     void set_work_budget(std::shared_ptr<page_work_budget> budget)
     {
-      if(budget) { work_budget_ = std::move(budget); }
+      work_budget_ = std::move(budget);
     }
 
     // Revises the visibility of the page's glyphs from what the content
@@ -638,6 +629,7 @@ namespace pdflib
     qpdf_stream_instruction& inst,
     std::vector<qpdf_stream_instruction>& parameters)
   {
+    work_budget_->check_cancelled();
     if(inst.obj.isInlineImage())
       {
         read_inline_image_data(inst);
