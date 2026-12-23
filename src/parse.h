@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // std libraries
+#include <atomic>
 #include <set>
 #include <map>
 #include <unordered_set>

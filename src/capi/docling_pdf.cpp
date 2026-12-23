@@ -1849,6 +1849,16 @@ DPDF_API dpdf_status dpdf_request_set_max_num_bitmaps(dpdf_request_t* request, i
   });
 }
 
+DPDF_API dpdf_status dpdf_request_set_max_page_operations(dpdf_request_t* request, int64_t max, dpdf_error_t** err)
+{
+  return guarded(err, [&]() {
+    auto& q = require(request, "request");
+    if(max < -1) { fail(DPDF_ERR_INVALID_ARGUMENT, "max_page_operations must be -1 (no cap) or >= 0"); }
+    q.config.max_page_operations = max;
+    return DPDF_OK;
+  });
+}
+
 DPDF_API dpdf_status dpdf_request_set_eager_render(dpdf_request_t* request,
                                                    const dpdf_render_config_t* config_or_null,
                                                    dpdf_error_t** err)

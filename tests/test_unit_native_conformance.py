@@ -409,7 +409,7 @@ def _options(opts: dict[str, str], renderable: bool = False) -> dict[str, Any]:
             kw[name] = PAGE_BOUNDARIES.get(value, value)
         elif name == "min_visible_clip_extent":
             kw[name] = float(value)
-        elif name in ("max_num_lines", "max_num_bitmaps"):
+        elif name in ("max_num_lines", "max_num_bitmaps", "max_page_operations"):
             kw[name] = int(value)
         else:
             kw[name] = value != "0"

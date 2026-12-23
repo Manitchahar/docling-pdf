@@ -61,7 +61,8 @@ namespace pdflib
     void create_word_cells(const decode_config& config);
     void create_line_cells(const decode_config& config);
 
-    void decode_page(const decode_config& config);
+    void decode_page(const decode_config& config,
+                     const std::atomic<bool>* cancel_flag = nullptr);
 
     // Get timing information for this page
     pdf_timings& get_timings() { return timings; }
@@ -197,6 +198,7 @@ namespace pdflib
     std::shared_ptr<pdf_resource<PAGE_XOBJECTS> > page_xobjects;
 
     decode_config page_config;  // saved at the start of decode_page for use in widget handlers
+    std::shared_ptr<page_work_budget> work_budget_;
 
     // AcroForm /DR/Font — loaded once before widget processing, used as
     // fallback in decode_ap_stream when the AP stream has no /Resources/Font.
@@ -291,9 +293,11 @@ namespace pdflib
     return orig_page_number;
   }
 
-  void pdf_decoder<PAGE>::decode_page(const decode_config& config)
+  void pdf_decoder<PAGE>::decode_page(const decode_config& config,
+                                      const std::atomic<bool>* cancel_flag)
   {
     page_config = config;
+    work_budget_ = std::make_shared<page_work_budget>(config.max_page_operations, cancel_flag);
     sanitised_cells_created = false;
 
     if(owned_qpdf_document != nullptr)
@@ -334,12 +338,14 @@ namespace pdflib
     }
 
     {
+      work_budget_->check_cancelled();
       local.reset();
       decode_contents(config);
       timings.add_timing(pdf_timings::KEY_DECODE_CONTENTS, local.get_time());
     }
 
     {
+      work_budget_->check_cancelled();
       local.reset();
       decode_annots_from_qpdf();
       timings.add_timing(pdf_timings::KEY_DECODE_ANNOTS, local.get_time());
@@ -666,6 +672,7 @@ namespace pdflib
                                        page_xobjects,
                                        instructions,
                                        timings);
+    stream_decoder.set_work_budget(work_budget_);
 
     const double attributed_before = timings.attributed_total();
     std::vector<qpdf_stream_instruction> parameters;
@@ -1309,6 +1316,8 @@ namespace pdflib
     page_item<PAGE_IMAGES>    ap_images;
     pdf_render_instructions   ap_instructions;
 
+    if(work_budget_) { work_budget_->check_cancelled(); }
+
     pdf_decoder<STREAM> stream_decoder(page_config,
                                        ap_dimension,
                                        ap_cells,
@@ -1322,6 +1331,7 @@ namespace pdflib
                                        ap_xobjects,
                                        ap_instructions,
                                        timings);
+    stream_decoder.set_work_budget(work_budget_);
 
     // An appearance stream is a form XObject in its own space. What maps it
     // onto the page is /Matrix followed by the matrix that fits the

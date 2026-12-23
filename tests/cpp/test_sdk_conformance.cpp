@@ -386,6 +386,7 @@ namespace
         else if(name == "min_visible_clip_extent") { o.min_visible_clip_extent = number(value); }
         else if(name == "max_num_lines") { o.max_num_lines = int(number(value)); }
         else if(name == "max_num_bitmaps") { o.max_num_bitmaps = int(number(value)); }
+        else if(name == "max_page_operations") { o.max_page_operations = std::int64_t(number(value)); }
         else { throw dp::Error(dp::ErrorCategory::internal, "unknown option " + name); }
       }
     return o;

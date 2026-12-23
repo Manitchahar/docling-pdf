@@ -347,6 +347,7 @@ fn options(row: &Row, renderable: bool) -> Option<DecodeOptions> {
             // a cap below 0 is unrepresentable in Option<u32>
             "max_num_lines" => o.max_num_lines = Some(value.parse().ok()?),
             "max_num_bitmaps" => o.max_num_bitmaps = Some(value.parse().ok()?),
+            "max_page_operations" => o.max_page_operations = Some(value.parse().ok()?),
             other => panic!("{}: unknown option {other}", row.line),
         }
     }
