@@ -225,7 +225,7 @@ def _image_xobjects_pdf(count: int, side: int = 2000) -> bytes:
     page_content = "".join(
         f"q 100 0 0 100 0 0 cm /Im{i} Do Q\n" for i in range(count)
     ).encode("ascii")
-    objects = [
+    objects: list[str | bytes] = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
